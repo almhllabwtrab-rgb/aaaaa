@@ -11,69 +11,57 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.lawfirm.manager.data.local.entity.CaseEntity
+import com.lawfirm.manager.data.entity.LegalCase
 import com.lawfirm.manager.ui.theme.GoldAccent
 import com.lawfirm.manager.ui.theme.NavyDark
-import com.lawfirm.manager.ui.viewmodel.MainViewModel
+import com.lawfirm.manager.ui.theme.NavyPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditCaseScreen(
-    viewModel: MainViewModel,
-    caseId: Long,
+    existingCase: LegalCase?,
+    currencySymbol: String,
+    onSave: (LegalCase) -> Unit,
     onBack: () -> Unit
 ) {
-    val existingCase by if (caseId != -1L) {
-        viewModel.getCaseById(caseId).collectAsState(initial = null)
-    } else {
-        remember { mutableStateOf(null) }
-    }
+    var caseNumber by remember(existingCase) { mutableStateOf(existingCase?.caseNumber ?: "") }
+    var caseType by remember(existingCase) { mutableStateOf(existingCase?.caseType ?: "مدني") }
+    var courtName by remember(existingCase) { mutableStateOf(existingCase?.courtName ?: "") }
+    var circuit by remember(existingCase) { mutableStateOf(existingCase?.circuit ?: "") }
+    var clientName by remember(existingCase) { mutableStateOf(existingCase?.clientName ?: "") }
+    var clientPhone by remember(existingCase) { mutableStateOf(existingCase?.clientPhone ?: "") }
+    var clientRole by remember(existingCase) { mutableStateOf(existingCase?.clientRole ?: "مدعي") }
+    var opponentName by remember(existingCase) { mutableStateOf(existingCase?.opponentName ?: "") }
+    var totalFees by remember(existingCase) { mutableStateOf(existingCase?.totalFees?.toString() ?: "") }
+    var status by remember(existingCase) { mutableStateOf(existingCase?.status ?: "متداولة") }
+    var notes by remember(existingCase) { mutableStateOf(existingCase?.notes ?: "") }
 
-    var caseNumber by remember { mutableStateOf("") }
-    var caseType by remember { mutableStateOf("مدني") }
-    var courtName by remember { mutableStateOf("") }
-    var circuit by remember { mutableStateOf("") }
-    var clientName by remember { mutableStateOf("") }
-    var clientRole by remember { mutableStateOf("مدعي") }
-    var opponentName by remember { mutableStateOf("") }
-    var subject by remember { mutableStateOf("") }
-    var totalFees by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("جارية") }
-
-    LaunchedEffect(existingCase) {
-        existingCase?.let { c ->
-            caseNumber = c.caseNumber
-            caseType = c.caseType
-            courtName = c.courtName
-            circuit = c.circuit
-            clientName = c.clientName
-            clientRole = c.clientRole
-            opponentName = c.opponentName
-            subject = c.subject
-            totalFees = if (c.totalFees > 0) c.totalFees.toString() else ""
-            status = c.status
-        }
-    }
-
-    val caseTypes = listOf("مدني", "جنائي", "تجاري", "أحوال شخصية", "إداري", "عمالي")
-    val roles = listOf("مدعي", "مدعى عليه", "مستأنف", "مستأنف ضده", "طاعن")
+    val caseTypes = listOf("مدني", "جنائي", "تجاري", "أحوال شخصية", "إداري")
+    val clientRoles = listOf("مدعي", "مدعى عليه", "مستأنف", "مستأنف ضده", "طاعن", "مطعون ضده")
+    val statuses = listOf("متداولة", "مؤجلة", "محكوم فيها", "منتهية")
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (caseId == -1L) "فتح ملف قضية جديدة" else "تعديل بيانات القضية") },
+                title = {
+                    Text(
+                        if (existingCase == null) "فتح ملف قضية جديد" else "تعديل بيانات القضية",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = NavyPrimary,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = GoldAccent
                 )
             )
         }
@@ -82,8 +70,8 @@ fun AddEditCaseScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
@@ -94,22 +82,30 @@ fun AddEditCaseScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            Text("نوع القضية:", fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                caseTypes.take(3).forEach { t ->
-                    FilterChip(selected = caseType == t, onClick = { caseType = t }, label = { Text(t) })
+            Text("نوع القضية", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                caseTypes.take(3).forEach { type ->
+                    FilterChip(
+                        selected = caseType == type,
+                        onClick = { caseType = type },
+                        label = { Text(type) }
+                    )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                caseTypes.drop(3).forEach { t ->
-                    FilterChip(selected = caseType == t, onClick = { caseType = t }, label = { Text(t) })
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                caseTypes.drop(3).forEach { type ->
+                    FilterChip(
+                        selected = caseType == type,
+                        onClick = { caseType = type },
+                        label = { Text(type) }
+                    )
                 }
             }
 
             OutlinedTextField(
                 value = courtName,
                 onValueChange = { courtName = it },
-                label = { Text("اسم المحكمة *") },
+                label = { Text("المحكمة المختصة *") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
@@ -117,7 +113,7 @@ fun AddEditCaseScreen(
             OutlinedTextField(
                 value = circuit,
                 onValueChange = { circuit = it },
-                label = { Text("الدائرة القضائية") },
+                label = { Text("الدائرة / الشعبة") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
@@ -130,36 +126,60 @@ fun AddEditCaseScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            Text("صفة الموكل:", fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                roles.take(3).forEach { r ->
-                    FilterChip(selected = clientRole == r, onClick = { clientRole = r }, label = { Text(r) })
+            OutlinedTextField(
+                value = clientPhone,
+                onValueChange = { clientPhone = it },
+                label = { Text("رقم هاتف الموكل") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Text("صفة الموكل", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                clientRoles.take(3).forEach { role ->
+                    FilterChip(
+                        selected = clientRole == role,
+                        onClick = { clientRole = role },
+                        label = { Text(role) }
+                    )
                 }
             }
 
             OutlinedTextField(
                 value = opponentName,
                 onValueChange = { opponentName = it },
-                label = { Text("اسم الخصم") },
+                label = { Text("اسم الخصم *") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            OutlinedTextField(
-                value = subject,
-                onValueChange = { subject = it },
-                label = { Text("موضوع الدعوى وملاحظات أولية") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
                 shape = RoundedCornerShape(12.dp)
             )
 
             OutlinedTextField(
                 value = totalFees,
                 onValueChange = { totalFees = it },
-                label = { Text("إجمالي الأتعاب المتفق عليها") },
+                label = { Text("إجمالي الأتعاب المتفق عليها ($currencySymbol)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Text("حالة القضية", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                statuses.forEach { st ->
+                    FilterChip(
+                        selected = status == st,
+                        onClick = { status = st },
+                        label = { Text(st) }
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("ملاحظات ووقائع الدعوى") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
                 shape = RoundedCornerShape(12.dp)
             )
 
@@ -168,31 +188,34 @@ fun AddEditCaseScreen(
             Button(
                 onClick = {
                     if (caseNumber.isNotBlank() && clientName.isNotBlank()) {
-                        val entity = CaseEntity(
-                            id = if (caseId == -1L) 0 else caseId,
-                            caseNumber = caseNumber.trim(),
-                            caseType = caseType,
-                            courtName = courtName.trim(),
-                            circuit = circuit.trim(),
-                            clientName = clientName.trim(),
-                            clientRole = clientRole,
-                            opponentName = opponentName.trim(),
-                            subject = subject.trim(),
-                            totalFees = totalFees.toDoubleOrNull() ?: 0.0,
-                            status = status
+                        onSave(
+                            LegalCase(
+                                id = existingCase?.id ?: 0L,
+                                caseNumber = caseNumber.trim(),
+                                caseType = caseType,
+                                courtName = courtName.trim().ifBlank { "غير محدد" },
+                                circuit = circuit.trim(),
+                                clientName = clientName.trim(),
+                                clientPhone = clientPhone.trim(),
+                                clientRole = clientRole,
+                                opponentName = opponentName.trim().ifBlank { "غير محدد" },
+                                totalFees = totalFees.toDoubleOrNull() ?: 0.0,
+                                status = status,
+                                notes = notes.trim(),
+                                createdAt = existingCase?.createdAt ?: System.currentTimeMillis()
+                            )
                         )
-                        viewModel.saveCase(entity) { onBack() }
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = NavyDark)
+                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent)
             ) {
-                Icon(Icons.Default.Save, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("حفظ ملف القضية", fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Save, contentDescription = null, tint = NavyDark)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("حفظ ملف القضية", color = NavyDark, fontWeight = FontWeight.Bold)
             }
         }
     }

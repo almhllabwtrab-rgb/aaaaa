@@ -1,15 +1,25 @@
-# ميزان العدالة — تطبيق إدارة مكاتب المحاماة والقضايا (Android - Kotlin & Jetpack Compose)
+# الميزان - تطبيق إدارة مكاتب المحاماة والقضايا (Android - Kotlin & Jetpack Compose)
 
-## المعمارية والتقنيات المستخدمة
-- **اللغة وواجهة المستخدم:** Kotlin + Jetpack Compose + Material 3 مع دعم كامل لاتجاه RTL.
-- **المعمارية:** MVVM + Repository Pattern + Kotlin Coroutines & StateFlow.
-- **قاعدة البيانات (Offline-First):** Room Database بالجداول التالية: `cases`, `sessions`, `payments`, `documents`.
-- **نظام التنبيهات الذكي:** `AlarmManager` (`setAlarmClock`) + `WorkManager` (`AlarmBackupWorker`) + `BootReceiver` لإطلاق شاشة منبه كاملة (`AlarmActivity` مع `FullScreenIntent`) قبل موعد الجلسة بيوم في الساعة المحددة بالإعدادات.
-- **الإعدادات والانتقالات:**
-  - شاشة إعدادات متكاملة (`SettingsScreen`) للتحكم في اسم المكتب، العملة، وقت التنبيه اليومي، الوضع الليلي (Dark Mode)، قفل البصمة (`BiometricPrompt`)، والنسخ الاحتياطي المشفر (`AES-256`).
-  - انتقالات سلسة ومخصصة (`slideInHorizontally` / `slideOutHorizontally` / `fadeIn` / `AnimatedContent`) متوافقة مع اتجاه القراءة العربي RTL.
+## المميزات الرئيسية المضمنة في المشروع:
+1. **معمارية MVVM + Offline-First**: قاعدة بيانات محلية `Room Database` مع `DataStore` للإعدادات.
+2. **دعم كامل للعربية (RTL)**: فرض اتجاه الواجهة من اليمين لليسار في جميع الشاشات والقوائم والتنقل.
+3. **نظام الانتقالات الحركية القابل للتخصيص (`JudicialTransitions.kt`)**:
+   - انزلاق قضائي ناعم (`SLIDE_FADE`) متوافق مع اتجاه RTL.
+   - تكبير وتلاشي متدرج (`SCALE_FADE`).
+   - ستارة عمودية رسمية (`JUDICIAL_CURTAIN`).
+   - انتقالات سلسة بين التبويبات (`AnimatedContent`) وتأثيرات نبضية لشاشة المنبه وشاشة البداية.
+4. **شاشة الإعدادات الشاملة (`SettingsScreen.kt`)**:
+   - تخصيص اسم المكتب، لقب المحامي، ورمز العملة (تظهر تلقائياً في تقارير PDF).
+   - ضبط توقيت المنبه اليومي (الساعة والدقيقة)، وعدد الأيام قبل الجلسة، وتفعيل/إيقاف الاهتزاز مع إعادة جدولة تلقائية لجميع الجلسات القادمة.
+   - التبديل الفوري بين الوضع النهاري والوضع الليلي (`Dark Mode`).
+   - اختيار نمط الانتقالات الحركية بين الشاشات.
+   - تفعيل قفل البصمة (`BiometricPrompt`).
+   - تصدير واستيراد نسخة احتياطية مشفرة بـ `AES-256-GCM`.
+5. **منبه الجلسات كامل الشاشة (`AlarmActivity` + `AlarmManager` + `WorkManager`)**:
+   - يعمل حتى عند قفل الشاشة، ويعيد جدولة التنبيهات تلقائياً بعد إعادة تشغيل الهاتف (`BootReceiver`).
+6. **تصدير تقرير القضية بصيغة PDF (`PdfReportGenerator`)** وحاسبة المواعيد القانونية (10، 15، 30، 60 يوماً).
 
-## خطوات التشغيل في Android Studio
-1. فك الضغط عن الملف المضغوط `LawFirmManagerApp.zip`.
-2. افتح مجلد `LawFirmManagerApp` عبر **File > Open** في Android Studio (إصدار Hedgehog أو أحدث).
-3. انتظر اكتمال مزامنة Gradle، ثم شغّل التطبيق على محاكي أو هاتف أندرويد (Android 8.0 / API 26 فأعلى).
+## خطوات التشغيل في Android Studio:
+1. فك الضغط عن ملف `LawFirmManager.zip`.
+2. افتح مجلد `LawFirmManager` في **Android Studio** (إصدار Koala أو أحدث).
+3. انتظر حتى يكتمل تحميل حزم Gradle ثم اضغط **Run**.

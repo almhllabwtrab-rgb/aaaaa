@@ -6,50 +6,44 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.work.*
-import com.lawfirm.manager.data.local.entity.CaseEntity
-import com.lawfirm.manager.data.local.entity.SessionEntity
+import com.lawfirm.manager.data.AppSettings
+import com.lawfirm.manager.data.entity.CourtSession
+import com.lawfirm.manager.data.entity.LegalCase
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 object AlarmScheduler {
 
-    const val EXTRA_SESSION_ID = "extra_session_id"
-    const val EXTRA_CLIENT_NAME = "extra_client_name"
-    const val EXTRA_COURT_NAME = "extra_court_name"
-    const val EXTRA_CASE_NUMBER = "extra_case_number"
-    const val EXTRA_REQUIRED_NEXT = "extra_required_next"
-    const val EXTRA_SESSION_TIME = "extra_session_time"
-
     fun scheduleSessionAlarm(
         context: Context,
-        session: SessionEntity,
-        caseEntity: CaseEntity,
-        alarmHour: Int,
-        alarmMinute: Int
+        session: CourtSession,
+        legalCase: LegalCase,
+        settings: AppSettings
     ) {
-        if (!session.alarmEnabled || session.isCompleted) return
+        if (!session.alarmEnabled) return
 
-        // Calculate 1 day before sessionDateMillis at alarmHour:alarmMinute
-        val triggerCal = Calendar.getInstance().apply {
+        val triggerCalendar = Calendar.getInstance().apply {
             timeInMillis = session.sessionDateMillis
-            add(Calendar.DAY_OF_YEAR, -1)
-            set(Calendar.HOUR_OF_DAY, alarmHour)
-            set(Calendar.MINUTE, alarmMinute)
+            add(Calendar.DAY_OF_YEAR, -settings.daysBeforeAlarm)
+            set(Calendar.HOUR_OF_DAY, settings.alarmHour)
+            set(Calendar.MINUTE, settings.alarmMinute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
 
-        val triggerMillis = triggerCal.timeInMillis
+        val triggerMillis = triggerCalendar.timeInMillis
         if (triggerMillis <= System.currentTimeMillis()) return
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, SessionAlarmReceiver::class.java).apply {
-            putExtra(EXTRA_SESSION_ID, session.id)
-            putExtra(EXTRA_CLIENT_NAME, caseEntity.clientName)
-            putExtra(EXTRA_COURT_NAME, "${caseEntity.courtName} - ${caseEntity.circuit}")
-            putExtra(EXTRA_CASE_NUMBER, caseEntity.caseNumber)
-            putExtra(EXTRA_REQUIRED_NEXT, session.requiredForNext.ifBlank { "مراجعة ملف القضية والاستعداد للجلسة" })
-            putExtra(EXTRA_SESSION_TIME, session.sessionDateMillis)
+            putExtra("SESSION_ID", session.id)
+            putExtra("CASE_ID", legalCase.id)
+            putExtra("CASE_NUMBER", legalCase.caseNumber)
+            putExtra("CLIENT_NAME", legalCase.clientName)
+            putExtra("COURT_NAME", legalCase.courtName)
+            putExtra("CIRCUIT", legalCase.circuit)
+            putExtra("REQUIRED_NEXT", session.requiredForNext)
+            putExtra("VIBRATE", settings.vibrateOnAlarm)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -59,40 +53,28 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(triggerMillis, pendingIntent),
-                    pendingIntent
-                )
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
         } else {
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerMillis, pendingIntent),
-                pendingIntent
-            )
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, pendingIntent)
         }
 
-        // Backup WorkManager task for guaranteed reliability
+        // WorkManager Backup Guarantee
         val delay = triggerMillis - System.currentTimeMillis()
-        val data = workDataOf(
-            EXTRA_SESSION_ID to session.id,
-            EXTRA_CLIENT_NAME to caseEntity.clientName,
-            EXTRA_COURT_NAME to "${caseEntity.courtName} - ${caseEntity.circuit}",
-            EXTRA_CASE_NUMBER to caseEntity.caseNumber,
-            EXTRA_REQUIRED_NEXT to session.requiredForNext,
-            EXTRA_SESSION_TIME to session.sessionDateMillis
+        val workData = workDataOf(
+            "SESSION_ID" to session.id,
+            "CLIENT_NAME" to legalCase.clientName,
+            "COURT_NAME" to legalCase.courtName,
+            "REQUIRED_NEXT" to session.requiredForNext
         )
-        val workRequest = OneTimeWorkRequestBuilder<AlarmBackupWorker>()
+        val workRequest = OneTimeWorkRequestBuilder<SessionReminderWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .setInputData(data)
+            .setInputData(workData)
             .addTag("session_alarm_${session.id}")
             .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "session_alarm_${session.id}",
+            "session_work_${session.id}",
             ExistingWorkPolicy.REPLACE,
             workRequest
         )
@@ -108,6 +90,6 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
-        WorkManager.getInstance(context).cancelUniqueWork("session_alarm_$sessionId")
+        WorkManager.getInstance(context).cancelUniqueWork("session_work_$sessionId")
     }
 }
